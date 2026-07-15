@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Birthday Wish Maker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Poppins:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --plum: #2A1A38;
+    --plum-deep: #1B0F26;
+    --rose: #E8637A;
+    --gold: #F0B429;
+    --peach: #FFD9B3;
+    --cream: #FBF6F0;
+    --lavender: #9B7EDE;
+    --shadow: rgba(20,10,30,0.35);
+  }
+
+  *{ box-sizing: border-box; }
+
+  html, body{
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    background: radial-gradient(120% 140% at 50% 0%, var(--plum) 0%, var(--plum-deep) 65%, #12081b 100%);
+    font-family: 'Poppins', sans-serif;
+    color: var(--cream);
+    overflow-x: hidden;
+  }
+
+  .screen{
+    min-height: 100vh;
+    width: 100%;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 24px;
+  }
+  .screen.active{ display: flex; }
+
+  /* ---------- Ambient floating art (shared) ---------- */
+  .ambient{
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+  }
+  .drift{
+    position: absolute;
+    bottom: -10%;
+    opacity: 0.55;
+    animation: floatUp linear infinite;
+    filter: drop-shadow(0 0 6px rgba(240,180,41,0.15));
+  }
+  @keyframes floatUp{
+    0%   { transform: translateY(0) rotate(0deg); opacity: 0; }
+    10%  { opacity: 0.6; }
+    90%  { opacity: 0.4; }
+    100% { transform: translateY(-115vh) rotate(25deg); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .drift{ animation: none; display:none; }
+    .knot-path{ animation: none !important; stroke-dashoffset: 0 !important; }
+    .pop-in{ animation: none !important; }
+  }
+
+  /* ---------- GENERATOR SCREEN ---------- */
+  .card{
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 440px;
+    background: linear-gradient(165deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 22px;
+    padding: 40px 32px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 30px 60px var(--shadow);
+  }
+  .eyebrow{
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin: 0 0 10px;
+  }
+  .card h1{
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: clamp(28px, 6vw, 36px);
+    margin: 0 0 6px;
+    line-height: 1.1;
+  }
+  .card h1 em{
+    font-style: italic;
+    font-weight: 500;
+    color: var(--rose);
+  }
+  .card p.sub{
+    margin: 0 0 28px;
+    color: rgba(251,246,240,0.65);
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+  label{
+    display: block;
+    font-size: 12.5px;
+    letter-spacing: 0.05em;
+    color: var(--peach);
+    margin-bottom: 7px;
+    font-weight: 500;
+  }
+  .field{ margin-bottom: 20px; }
+  input[type="text"], input[type="date"]{
+    width: 100%;
+    padding: 13px 15px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(255,255,255,0.14);
+    background: rgba(0,0,0,0.2);
+    color: var(--cream);
+    font-family: 'Poppins', sans-serif;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  input::placeholder{ color: rgba(251,246,240,0.35); }
+  input:focus{
+    border-color: var(--rose);
+    box-shadow: 0 0 0 3px rgba(232,99,122,0.22);
+  }
+  input[type="date"]{ color-scheme: dark; }
+
+  .btn{
+    width: 100%;
+    padding: 14px 16px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(120deg, var(--rose), var(--gold));
+    color: #241222;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+    letter-spacing: 0.01em;
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+  .btn:hover{ filter: brightness(1.06); transform: translateY(-1px); }
+  .btn:active{ transform: translateY(0); }
+  .btn:focus-visible{ outline: 2px solid var(--cream); outline-offset: 2px; }
+
+  .result{
+    margin-top: 22px;
+    display: none;
+  }
+  .result.show{ display: block; animation: fadeSlide 0.4s ease; }
+  @keyframes fadeSlide{
+    from{ opacity: 0; transform: translateY(6px); }
+    to{ opacity: 1; transform: translateY(0); }
+  }
+  .link-row{
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .link-box{
+    flex: 1;
+    min-width: 0;
+    padding: 11px 13px;
+    border-radius: 10px;
+    background: rgba(0,0,0,0.28);
+    border: 1px solid rgba(255,255,255,0.1);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--peach);
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .copy-btn{
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.05);
+    color: var(--cream);
+    border-radius: 10px;
+    padding: 0 16px;
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .copy-btn:hover{ background: rgba(255,255,255,0.12); }
+  .copy-note{
+    margin-top: 9px;
+    font-size: 12px;
+    color: var(--lavender);
+    height: 14px;
+  }
+
+  /* ---------- WISH SCREEN ---------- */
+  .wish-wrap{
+    position: relative;
+    z-index: 1;
+    max-width: 560px;
+    width: 100%;
+    text-align: center;
+    padding: 20px 10px 60px;
+  }
+  .knot-holder{ margin: 0 auto 6px; width: 150px; }
+  .knot-path{
+    stroke-dasharray: 340;
+    stroke-dashoffset: 340;
+    animation: draw 1.8s ease forwards;
+  }
+  @keyframes draw{ to{ stroke-dashoffset: 0; } }
+
+  .pop-in{ animation: pop 0.7s cubic-bezier(.2,1.3,.4,1) both; }
+  .d1{ animation-delay: .15s; }
+  .d2{ animation-delay: .35s; }
+  .d3{ animation-delay: .55s; }
+  .d4{ animation-delay: .75s; }
+  @keyframes pop{
+    from{ opacity: 0; transform: translateY(16px) scale(0.96); }
+    to{ opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .wish-eyebrow{
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--lavender);
+    margin: 6px 0 14px;
+  }
+  .wish-wrap h1{
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: clamp(34px, 8vw, 56px);
+    line-height: 1.08;
+    margin: 0 0 18px;
+  }
+  .wish-wrap h1 .name{
+    color: var(--gold);
+    font-style: italic;
+    font-weight: 500;
+  }
+  .slogan{
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 500;
+    font-size: clamp(17px, 3.4vw, 21px);
+    line-height: 1.55;
+    color: var(--peach);
+    max-width: 440px;
+    margin: 0 auto 26px;
+  }
+  .divider{
+    width: 60px;
+    height: 2px;
+    margin: 0 auto 26px;
+    background: linear-gradient(90deg, transparent, var(--rose), transparent);
+    border-radius: 2px;
+  }
+  .subline{
+    font-size: 14px;
+    color: rgba(251,246,240,0.55);
+    letter-spacing: 0.03em;
+  }
+  .footer-note{
+    margin-top: 34px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: rgba(251,246,240,0.35);
+  }
+
+  @media (max-width: 420px){
+    .card{ padding: 32px 22px; border-radius: 18px; }
+    .link-row{ flex-direction: column; }
+    .copy-btn{ padding: 11px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="ambient" id="ambient" aria-hidden="true"></div>
+
+<!-- ============ SCREEN 1: GENERATOR ============ -->
+<section class="screen active" id="generatorScreen">
+  <div class="card">
+    <p class="eyebrow">Birthday Wish Maker</p>
+    <h1>Send a wish that<br><em>actually</em> feels like you.</h1>
+    <p class="sub">Add a name and their birthday, and we'll create a personal link — a little page of friendship and love, ready to open on their big day.</p>
+
+    <div class="field">
+      <label for="nameInput">Their name</label>
+      <input type="text" id="nameInput" placeholder="e.g. Alina" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="dateInput">Their birthday</label>
+      <input type="date" id="dateInput">
+    </div>
+
+    <button class="btn" id="generateBtn">Create the link</button>
+
+    <div class="result" id="resultBox">
+      <label style="margin-top:2px;">Their link</label>
+      <div class="link-row">
+        <div class="link-box" id="linkOutput"></div>
+        <button class="copy-btn" id="copyBtn">Copy</button>
+      </div>
+      <div class="copy-note" id="copyNote"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SCREEN 2: WISH ============ -->
+<section class="screen" id="wishScreen">
+  <div class="wish-wrap">
+    <div class="knot-holder pop-in d1">
+      <svg viewBox="0 0 150 110" width="100%" height="auto" fill="none">
+        <path class="knot-path" d="M20,55 C20,25 55,15 75,40 C95,65 110,80 130,55 C140,42 135,20 115,25 C100,29 100,50 115,60"
+              stroke="url(#gradKnot)" stroke-width="6" stroke-linecap="round"/>
+        <path class="knot-path" d="M130,55 C130,85 95,95 75,70 C55,45 40,30 20,55 C10,68 15,90 35,85 C50,81 50,60 35,50"
+              stroke="url(#gradKnot2)" stroke-width="6" stroke-linecap="round" style="animation-delay:.3s"/>
+        <defs>
+          <linearGradient id="gradKnot" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#F0B429"/>
+            <stop offset="100%" stop-color="#E8637A"/>
+          </linearGradient>
+          <linearGradient id="gradKnot2" x1="1" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#9B7EDE"/>
+            <stop offset="100%" stop-color="#E8637A"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+
+    <p class="wish-eyebrow pop-in d2">A little something, just for you</p>
+    <h1 class="pop-in d2">Happy Birthday,<br><span class="name" id="wishName">Friend</span></h1>
+
+    <p class="slogan pop-in d3" id="wishSlogan"></p>
+    <div class="divider pop-in d3"></div>
+
+    <p class="subline pop-in d4" id="wishSubline"></p>
+    <p class="footer-note pop-in d4">made with friendship &amp; a little love</p>
+  </div>
+</section>
+
+<script>
+(function(){
+  // ---------- Ambient floating hearts/stars ----------
+  var glyphs = ['♥','✦','♥','✧','♥','❀'];
+  var ambient = document.getElementById('ambient');
+  var count = window.innerWidth < 500 ? 10 : 16;
+  for (var i = 0; i < count; i++){
+    var el = document.createElement('div');
+    el.className = 'drift';
+    el.textContent = glyphs[Math.floor(Math.random()*glyphs.length)];
+    var size = 14 + Math.random()*22;
+    el.style.fontSize = size + 'px';
+    el.style.left = (Math.random()*96) + '%';
+    el.style.color = ['#E8637A','#F0B429','#9B7EDE','#FFD9B3'][Math.floor(Math.random()*4)];
+    var dur = 14 + Math.random()*14;
+    el.style.animationDuration = dur + 's';
+    el.style.animationDelay = (-Math.random()*dur) + 's';
+    ambient.appendChild(el);
+  }
+
+  // ---------- Helpers ----------
+  function hashStr(str){
+    var h = 0;
+    for (var i = 0; i < str.length; i++){
+      h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    }
+    return h;
+  }
+
+  var slogans = [
+    "Some people come into our lives as friends and quietly become family. Today is your day, {name} — go be celebrated exactly as much as you deserve.",
+    "Here's to {name} — the kind of friend who makes ordinary days feel like a good story. Happy birthday, truly.",
+    "{name}, may this year hold more laughing-until-it-hurts moments, more people who love you well, and more days that feel like this one.",
+    "Not everyone gets a friend like you, {name}. Today we're just glad the world got you at all. Happy birthday.",
+    "To {name} — for every inside joke, every 2am message, every bit of love you hand out without keeping score. Happy birthday.",
+    "{name}, you make loving people look easy. Today, let yourself be loved right back. Happy birthday!",
+    "A year older, a lot more loved — that's the {name} we know. Here's to you, today and always.",
+    "Friendship like ours doesn't need an occasion, {name}, but today we'll take one anyway. Happy birthday!"
+  ];
+
+  var sublines = [
+    "Wishing you a day as good as your heart.",
+    "Go celebrate — you've more than earned it.",
+    "Here's to you, today and every day after.",
+    "Loved, celebrated, and exactly where you belong."
+  ];
+
+  function pick(name, list){
+    var idx = hashStr(name.toLowerCase().trim()) % list.length;
+    return list[idx];
+  }
+
+  function formatDatePretty(dStr){
+    if (!dStr) return '';
+    var parts = dStr.split('-');
+    if (parts.length !== 3) return dStr;
+    var d = new Date(parts[0], parts[1]-1, parts[2]);
+    return d.toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+  }
+
+  // ---------- Screen routing ----------
+  var params = new URLSearchParams(window.location.search);
+  var nameParam = params.get('n');
+
+  if (nameParam) {
+    document.getElementById('generatorScreen').classList.remove('active');
+    var wishScreen = document.getElementById('wishScreen');
+    wishScreen.classList.add('active');
+
+    var cleanName = decodeURIComponent(nameParam).trim() || 'Friend';
+    document.getElementById('wishName').textContent = cleanName;
+    document.getElementById('wishSlogan').textContent = pick(cleanName, slogans).replace(/{name}/g, cleanName);
+    document.getElementById('wishSubline').textContent = pick(cleanName + 'x', sublines);
+    document.title = 'Happy Birthday, ' + cleanName + '!';
+  } else {
+    // ---------- Generator logic ----------
+    var nameInput = document.getElementById('nameInput');
+    var dateInput = document.getElementById('dateInput');
+    var generateBtn = document.getElementById('generateBtn');
+    var resultBox = document.getElementById('resultBox');
+    var linkOutput = document.getElementById('linkOutput');
+    var copyBtn = document.getElementById('copyBtn');
+    var copyNote = document.getElementById('copyNote');
+
+    generateBtn.addEventListener('click', function(){
+      var name = nameInput.value.trim();
+      var date = dateInput.value;
+
+      if (!name) {
+        nameInput.focus();
+        nameInput.style.borderColor = '#E8637A';
+        return;
+      }
+
+      var base = window.location.origin + window.location.pathname;
+      var link = base + '?n=' + encodeURIComponent(name) + (date ? '&d=' + encodeURIComponent(date) : '');
+
+      linkOutput.textContent = link;
+      resultBox.classList.add('show');
+      copyNote.textContent = '';
+    });
+
+    copyBtn.addEventListener('click', function(){
+      var text = linkOutput.textContent;
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function(){
+          copyNote.textContent = 'Copied — go ahead and send it.';
+        }).catch(function(){
+          copyNote.textContent = 'Could not copy — select and copy manually.';
+        });
+      } else {
+        copyNote.textContent = 'Select and copy the link above.';
+      }
+    });
+
+    nameInput.addEventListener('input', function(){
+      nameInput.style.borderColor = '';
+    });
+  }
+})();
+</script>
+</body>
+</html>
